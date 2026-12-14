@@ -1,0 +1,48 @@
+name: Build Sabry Download for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "sabry_download.py.gz.b64.part*"
+      - "requirements.txt"
+      - ".github/workflows/build-windows.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Restore source code
+        shell: pwsh
+        run: |
+          $parts = @(
+            "sabry_download.py.gz.b64.part1",
+            "sabry_download.py.gz.b64.part2",
+            "sabry_download.py.gz.b64.part3",
+            "sabry_download.py.gz.b64.part4"
+          )
+          $encoded = [string]::Join("", @($parts | ForEach-Object { (Get-Content -Raw $_).Trim() }))
+          $compressed = [Convert]::FromBase64String($encoded)
+          [IO.File]::WriteAllBytes("sabry_download.py.gz", $compressed)
+          python -c "import gzip,pathlib; pathlib.Path('sabry_download.py').write_bytes(gzip.decompress(pathlib.Path('sabry_download.py.gz').read_bytes()))"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile check
+        run: python -m py_compile sabry_download.py
+      - name: Build single-file EXE
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name SabryDownload sabry_download.py
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: SabryDownload-3.3.32-Windows
+          path: dist/SabryDownload.exe
+          retention-days: 30
