@@ -5,7 +5,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "sabry_download.py.gz.b64.part*"
+      - "sabry_download.py.gz.b64"
+      - "sabry_download.py.gz.b64.part2"
+      - "sabry_download.py.gz.b64.part3"
+      - "sabry_download.py.gz.b64.part4"
       - "requirements.txt"
       - ".github/workflows/build-windows.yml"
 
@@ -23,7 +26,7 @@ jobs:
         shell: pwsh
         run: |
           $parts = @(
-            "sabry_download.py.gz.b64.part1",
+            "sabry_download.py.gz.b64",
             "sabry_download.py.gz.b64.part2",
             "sabry_download.py.gz.b64.part3",
             "sabry_download.py.gz.b64.part4"
