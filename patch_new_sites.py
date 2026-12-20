@@ -189,6 +189,26 @@ block = '''        if item.get("provider") in ("divascans", "newxtoon5"):
             parser = _GenericChapterImageParser(); parser.feed(response.text)
             urls = []
             from urllib.parse import urljoin
+            # DivaScans inserta el listado completo de páginas en el payload
+            # Flight de Next.js (self.__next_f.push), no como etiquetas <img>.
+            # Extraer imageUrl del HTML inicial evita quedarse con las 2-3
+            # imágenes que el navegador prioriza para el primer render.
+            if provider == "divascans":
+                embedded = re.findall(r'https?://media\\.divascans\\.org/[^\\s"\\\\<>]+', response.text, re.I)
+                seen_paths = set()
+                for src in embedded:
+                    full = htmlmod.unescape(src).replace("\\\\u0026", "&").replace("\\\\/", "/").rstrip("),;")
+                    parsed = urlparse(full)
+                    path_lower = parsed.path.lower()
+                    if parsed.scheme not in ("http", "https") or parsed.hostname != "media.divascans.org":
+                        continue
+                    if not re.search(r"\\.(?:jpe?g|png|webp|avif)$", path_lower):
+                        continue
+                    # Ignorar query strings al deduplicar, conservando la primera URL.
+                    identity = (parsed.hostname, parsed.path)
+                    if identity not in seen_paths:
+                        seen_paths.add(identity)
+                        urls.append(full)
             for src in parser.urls:
                 full = urljoin(item["url"], htmlmod.unescape(src))
                 parsed = urlparse(full)
