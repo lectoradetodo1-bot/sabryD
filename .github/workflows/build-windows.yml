@@ -10,6 +10,8 @@ on:
       - "sabry_download.py.gz.b64.part2b"
       - "sabry_download.py.gz.b64.part3"
       - "sabry_download.py.gz.b64.part4"
+      - "patch_new_sites.py"
+      - "test_new_sites.py"
       - "requirements.txt"
       - ".github/workflows/build-windows.yml"
 
@@ -37,10 +39,14 @@ jobs:
           $compressed = [Convert]::FromBase64String($encoded)
           [IO.File]::WriteAllBytes("sabry_download.py.gz", $compressed)
           python -c "import gzip,pathlib; pathlib.Path('sabry_download.py').write_bytes(gzip.decompress(pathlib.Path('sabry_download.py.gz').read_bytes()))"
+      - name: Apply DivaScans and NewXToon5 support
+        run: python patch_new_sites.py
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+      - name: Run tests
+        run: python -m unittest discover -v
       - name: Compile check
         run: python -m py_compile sabry_download.py
       - name: Build single-file EXE
@@ -48,6 +54,6 @@ jobs:
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
-          name: SabryDownload-3.3.32-Windows
+          name: SabryDownload-3.3.33-Windows
           path: dist/SabryDownload.exe
           retention-days: 30
