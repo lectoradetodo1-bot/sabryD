@@ -39,8 +39,10 @@ jobs:
           $compressed = [Convert]::FromBase64String($encoded)
           [IO.File]::WriteAllBytes("sabry_download.py.gz", $compressed)
           python -c "import gzip,pathlib; pathlib.Path('sabry_download.py').write_bytes(gzip.decompress(pathlib.Path('sabry_download.py.gz').read_bytes()))"
-      - name: Apply DivaScans and NewXToon5 support
-        run: python patch_new_sites.py
+      - name: Apply site support patches
+        run: |
+          python patch_new_sites.py
+          python patch_new_sites.py
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
