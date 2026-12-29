@@ -3,6 +3,90 @@ import re
 
 path = Path('sabry_download.py')
 s = path.read_text(encoding='utf-8')
+if 'APP_NAME = "Sabry Download 3.3.34"' in s:
+    print('Manhuako ya está aplicado.')
+    raise SystemExit(0)
+if 'APP_NAME = "Sabry Download 3.3.33"' in s:
+    # Actualización incremental: conserva DivaScans/NewXToon5 y añade Manhuako.
+    parse_marker = '    if host in ("m.comic.naver.com", "comic.naver.com"):\\n'
+    parse_block = '''    if host in ("manhuako.net", "www.manhuako.net"):
+        path = parsed.path.rstrip("/")
+        if path in ("", "/"):
+            raise ValueError("Manhuako: pega el enlace de una obra /manga/nombre o el de un capítulo.")
+        chapter_match = re.match(r"^/manga/([^/]+)/capitulo-([^/]+)$", path, re.I)
+        series_match = re.match(r"^/manga/([^/]+)$", path, re.I)
+        if chapter_match:
+            return {"provider": "manhuako", "url": value, "slug": chapter_match.group(1), "chapter_id": chapter_match.group(2), "chapter_only": True}
+        if series_match:
+            return {"provider": "manhuako", "url": value.split("?")[0].rstrip("/") + "/", "slug": series_match.group(1)}
+        raise ValueError("Manhuako: formato de enlace no reconocido.")
+'''
+    assert parse_marker in s, "No se encontró el punto de parseo."
+    s = s.replace(parse_marker, parse_block + parse_marker, 1)
+    discover_marker = '    if provider in ("naver_webtoon", "line_webtoon"):\\n'
+    discover_block = '''    if provider == "manhuako":
+        if series_info.get("chapter_only"):
+            chapter_id = series_info["chapter_id"]
+            series_url = f"https://manhuako.net/manga/{series_info['slug']}/"
+            return [{"provider": provider, "url": series_info["url"], "series": series_info["slug"], "chapter": chapter_id,
+                     "chapter_id": chapter_id, "label": f"Capítulo {chapter_id}", "free": True, "price": 0, "referer": series_url}]
+        response = requests.get(series_url, headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"}, timeout=40)
+        if response.status_code in (401, 403, 451):
+            raise RuntimeError(f"Manhuako: acceso rechazado (HTTP {response.status_code}).")
+        response.raise_for_status()
+        parser = _LinkHTMLParser(); parser.feed(response.text)
+        from urllib.parse import urljoin
+        links = list(parser.links)
+        pattern = rf"(?:https?://(?:www\\\\.)?manhuako\\\\.net)?/manga/{re.escape(series_info['slug'])}/capitulo-([^\\\\x22\\\\x27<>\\\\s?#]+)"
+        for chapter_id in re.findall(pattern, response.text, re.I):
+            links.append((f"/manga/{series_info['slug']}/capitulo-{chapter_id}", ""))
+        found = {}
+        for href, label_text in links:
+            full = urljoin(series_url, htmlmod.unescape(href))
+            parsed_link = urlparse(full)
+            if (parsed_link.hostname or "").lower().removeprefix("www.") != "manhuako.net":
+                continue
+            match = re.match(rf"^/manga/{re.escape(series_info['slug'])}/capitulo-([^/]+)$", parsed_link.path.rstrip("/"), re.I)
+            if not match:
+                continue
+            chapter_id = match.group(1)
+            label = re.sub(r"\\\\s+", " ", label_text).strip() or f"Capítulo {chapter_id}"
+            found.setdefault(parsed_link.path.rstrip("/"), {"provider": provider, "url": full, "series": series_info["slug"],
+                "chapter": chapter_id, "chapter_id": chapter_id, "label": label, "free": True, "price": 0, "referer": series_url})
+        if not found:
+            raise RuntimeError("Manhuako: no se encontraron capítulos en la página de la obra.")
+        return sorted(found.values(), key=_chapter_sort_key)
+
+'''
+    assert discover_marker in s, "No se encontró el punto de descubrimiento."
+    s = s.replace(discover_marker, discover_block + discover_marker, 1)
+    image_marker = '        if item.get("provider") in ("naver_webtoon", "line_webtoon"):\\n'
+    image_block = '''        if item.get("provider") == "manhuako":
+            response = requests.get(item["url"], headers={"User-Agent": USER_AGENT, "Referer": item.get("referer") or "https://manhuako.net/",
+                "Accept": "text/html,application/xhtml+xml,image/avif,image/webp,*/*"}, timeout=(15, 45))
+            if response.status_code in (401, 403, 451):
+                raise RuntimeError(f"Manhuako: capítulo no accesible (HTTP {response.status_code}).")
+            response.raise_for_status()
+            parser = _GenericChapterImageParser(); parser.feed(response.text)
+            urls = []
+            from urllib.parse import urljoin
+            for raw in parser.urls:
+                full = urljoin(item["url"], htmlmod.unescape(raw))
+                parsed_img = urlparse(full)
+                if parsed_img.scheme in ("http", "https") and re.search(r"\\\\.(?:jpe?g|png|webp|avif)(?:[?#]|$)", parsed_img.path, re.I) and full not in urls:
+                    urls.append(full)
+            if not urls:
+                raise RuntimeError("Manhuako: no encontré imágenes del capítulo en el HTML inicial. Si el lector las carga dinámicamente, necesitaré un HAR del capítulo para completar el extractor.")
+            return urls
+'''
+    assert image_marker in s, "No se encontró el punto de extracción de imágenes."
+    s = s.replace(image_marker, image_block + image_marker, 1)
+    s = s.replace('APP_NAME = "Sabry Download 3.3.33"', 'APP_NAME = "Sabry Download 3.3.34"', 1)
+    s = s.replace("DivaScans, NewXToon5, Naver Webtoon", "DivaScans, NewXToon5, Manhuako, Naver Webtoon")
+    s = s.replace("DivaScans · NewXToon5 · Naver", "DivaScans · NewXToon5 · Manhuako · Naver")
+    path.write_text(s, encoding="utf-8")
+    print("Manhuako agregado.")
+    raise SystemExit(0)
 if 'APP_NAME = "Sabry Download 3.3.33"' in s:
     print('DivaScans/NewXToon5 ya están aplicados.')
     raise SystemExit(0)
