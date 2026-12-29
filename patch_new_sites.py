@@ -37,7 +37,7 @@ if 'APP_NAME = "Sabry Download 3.3.33"' in s:
         parser = _LinkHTMLParser(); parser.feed(response.text)
         from urllib.parse import urljoin
         links = list(parser.links)
-        pattern = rf"(?:https?://(?:www\\\\.)?manhuako\\\\.net)?/manga/{re.escape(series_info['slug'])}/capitulo-([^\\\\x22\\\\x27<>\\\\s?#]+)"
+        pattern = rf"(?:https?://(?:www\\.)?manhuako\\.net)?/manga/{re.escape(series_info['slug'])}/capitulo-([^\\x22\\x27<>\\s?#]+)"
         for chapter_id in re.findall(pattern, response.text, re.I):
             links.append((f"/manga/{series_info['slug']}/capitulo-{chapter_id}", ""))
         found = {}
@@ -50,7 +50,7 @@ if 'APP_NAME = "Sabry Download 3.3.33"' in s:
             if not match:
                 continue
             chapter_id = match.group(1)
-            label = re.sub(r"\\\\s+", " ", label_text).strip() or f"Capítulo {chapter_id}"
+            label = re.sub(r"\\s+", " ", label_text).strip() or f"Capítulo {chapter_id}"
             found.setdefault(parsed_link.path.rstrip("/"), {"provider": provider, "url": full, "series": series_info["slug"],
                 "chapter": chapter_id, "chapter_id": chapter_id, "label": label, "free": True, "price": 0, "referer": series_url})
         if not found:
@@ -73,7 +73,7 @@ if 'APP_NAME = "Sabry Download 3.3.33"' in s:
             for raw in parser.urls:
                 full = urljoin(item["url"], htmlmod.unescape(raw))
                 parsed_img = urlparse(full)
-                if parsed_img.scheme in ("http", "https") and re.search(r"\\\\.(?:jpe?g|png|webp|avif)(?:[?#]|$)", parsed_img.path, re.I) and full not in urls:
+                if parsed_img.scheme in ("http", "https") and re.search(r"\\.(?:jpe?g|png|webp|avif)(?:[?#]|$)", parsed_img.path, re.I) and full not in urls:
                     urls.append(full)
             if not urls:
                 raise RuntimeError("Manhuako: no encontré imágenes del capítulo en el HTML inicial. Si el lector las carga dinámicamente, necesitaré un HAR del capítulo para completar el extractor.")
@@ -278,10 +278,10 @@ block = '''        if item.get("provider") in ("divascans", "newxtoon5"):
             # Extraer imageUrl del HTML inicial evita quedarse con las 2-3
             # imágenes que el navegador prioriza para el primer render.
             if provider == "divascans":
-                embedded = re.findall(r'https?://media\\.divascans\\.org/[^\\s"\\\\<>]+', response.text, re.I)
+                embedded = re.findall(r'https?://media\\.divascans\\.org/[^\\s"\\<>]+', response.text, re.I)
                 seen_paths = set()
                 for src in embedded:
-                    full = htmlmod.unescape(src).replace("\\\\u0026", "&").replace("\\\\/", "/").rstrip("),;")
+                    full = htmlmod.unescape(src).replace("\\u0026", "&").replace("\\/", "/").rstrip("),;")
                     parsed = urlparse(full)
                     path_lower = parsed.path.lower()
                     if parsed.scheme not in ("http", "https") or parsed.hostname != "media.divascans.org":
