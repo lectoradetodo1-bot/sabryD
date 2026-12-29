@@ -34,6 +34,24 @@ class NewSiteTests(unittest.TestCase):
             items = app.discover_chapters(app.parse_series_url("https://divascans.org/series/comic/naughty-pop-flavor"))
         self.assertEqual([item["chapter"] for item in items], ["1", "2"])
 
+    def test_parse_manhuako_series_and_chapter(self):
+        series = app.parse_series_url("https://manhuako.net/manga/un-jefe-con-beneficios")
+        self.assertEqual(series["provider"], "manhuako")
+        self.assertEqual(series["slug"], "un-jefe-con-beneficios")
+        chapter_url = "https://manhuako.net/manga/un-jefe-con-beneficios/capitulo-39?source_id=11483"
+        chapter = app.parse_series_url(chapter_url)
+        self.assertEqual(chapter["chapter_id"], "39")
+        self.assertEqual(chapter["url"], chapter_url)
+        self.assertTrue(chapter["chapter_only"])
+
+    def test_manhuako_chapter_list_uses_actual_links(self):
+        html = """<a href="/manga/un-jefe-con-beneficios/capitulo-39?source_id=11483">Capítulo 39</a>
+        <a href="/manga/un-jefe-con-beneficios/capitulo-38">Capítulo 38</a>"""
+        with patch.object(app.requests, "get", return_value=FakeResponse(html)):
+            items = app.discover_chapters(app.parse_series_url("https://manhuako.net/manga/un-jefe-con-beneficios"))
+        self.assertEqual([item["chapter"] for item in items], ["38", "39"])
+        self.assertIn("source_id=11483", items[1]["url"])
+
     def test_parse_newxtoon_series_and_chapter(self):
         series = app.parse_series_url("https://newxtoon5.com/comics/18335")
         self.assertEqual(series["provider"], "newxtoon5")
